@@ -3,7 +3,8 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { PerspectiveCamera, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 
-const PLAYER_SPEED = 6
+const PLAYER_SPEED = 60
+const SPRINT_SPEED = 200
 const PLAYER_HEIGHT = 1.7
 
 // Terrain bounds from the generated GLB.
@@ -40,7 +41,7 @@ function PlayerControls() {
     const handleKeyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase()
 
-      if (['w', 'a', 's', 'd', ' '].includes(key)) {
+      if (['w', 'q', 's', 'd', ' '].includes(key)) {
         event.preventDefault()
       }
 
@@ -113,12 +114,13 @@ function PlayerControls() {
     if (keys.current.w) movement.add(forward)
     if (keys.current.s) movement.sub(forward)
     if (keys.current.d) movement.add(right)
-    if (keys.current.a) movement.sub(right)
+    if (keys.current.q) movement.sub(right)
 
     if (movement.lengthSq() > 0) {
+      const speed = keys.current.shift ? SPRINT_SPEED : PLAYER_SPEED
       movement.normalize()
       movement.multiplyScalar(
-        PLAYER_SPEED * Math.min(delta, 0.05)
+        speed * Math.min(delta, 0.05)
       )
 
       camera.position.add(movement)
@@ -262,7 +264,7 @@ function App() {
             </button>
 
             <div className="controls-info">
-              <span>W A S D — MOVE</span>
+              <span>W Q S D — MOVE</span>
               <span>MOUSE — LOOK</span>
               <span>ESC — RELEASE MOUSE</span>
             </div>
