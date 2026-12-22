@@ -1,22 +1,41 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Grid, PerspectiveCamera } from '@react-three/drei'
+import { PerspectiveCamera, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 
-const WORLD_SIZE = 200
 const PLAYER_SPEED = 6
 const PLAYER_HEIGHT = 1.7
+
+// Terrain bounds from the generated GLB.
+const TERRAIN_BOUNDS = {
+  minX: -16048.3,
+  maxX: 14281.7,
+  minZ: -15677.94,
+  maxZ: 16812.06,
+}
+
+const START_POSITION = {
+  x: -867,
+  z: 586,
+  y: 150,
+}
 
 function PlayerControls() {
   const { camera, gl } = useThree()
 
   const keys = useRef<Record<string, boolean>>({})
   const yaw = useRef(0)
-  const pitch = useRef(0)
+  const pitch = useRef(-0.25)
 
   useEffect(() => {
-    camera.position.set(0, PLAYER_HEIGHT, 10)
+    camera.position.set(
+      START_POSITION.x,
+      START_POSITION.y + PLAYER_HEIGHT,
+      START_POSITION.z
+    )
+
     camera.rotation.order = 'YXZ'
+    camera.rotation.set(pitch.current, yaw.current, 0, 'YXZ')
 
     const handleKeyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase()
@@ -58,13 +77,21 @@ function PlayerControls() {
     window.addEventListener('keydown', handleKeyDown)
     window.addEventListener('keyup', handleKeyUp)
     window.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('visibilitychange', handleVisibilityChange)
+
+    document.addEventListener(
+      'visibilitychange',
+      handleVisibilityChange
+    )
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('keyup', handleKeyUp)
       window.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
+
+      document.removeEventListener(
+        'visibilitychange',
+        handleVisibilityChange
+      )
     }
   }, [camera, gl])
 
@@ -90,30 +117,57 @@ function PlayerControls() {
 
     if (movement.lengthSq() > 0) {
       movement.normalize()
-      movement.multiplyScalar(PLAYER_SPEED * Math.min(delta, 0.05))
+      movement.multiplyScalar(
+        PLAYER_SPEED * Math.min(delta, 0.05)
+      )
 
       camera.position.add(movement)
     }
 
-    const limit = WORLD_SIZE / 2 - 2
-
     camera.position.x = THREE.MathUtils.clamp(
       camera.position.x,
-      -limit,
-      limit
+      TERRAIN_BOUNDS.minX,
+      TERRAIN_BOUNDS.maxX
     )
 
     camera.position.z = THREE.MathUtils.clamp(
       camera.position.z,
-      -limit,
-      limit
+      TERRAIN_BOUNDS.minZ,
+      TERRAIN_BOUNDS.maxZ
     )
 
-    camera.position.y = PLAYER_HEIGHT
+    // Temporary fixed elevation until terrain collision is implemented.
+    camera.position.y = START_POSITION.y + PLAYER_HEIGHT
   })
 
   return null
 }
+
+function Terrain() {
+  const { scene } = useGLTF('/terrain/rabat-sale_terrain.glb')
+
+  useEffect(() => {
+    scene.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        child.material = new THREE.MeshStandardMaterial({
+          color: '#6b7d5c',
+          roughness: 0.9,
+          metalness: 0.05,
+          side: THREE.DoubleSide,
+        })
+      }
+    })
+  }, [scene])
+
+  return (
+    <primitive
+      object={scene}
+      dispose={null}
+    />
+  )
+}
+
+useGLTF.preload('/terrain/rabat-sale_terrain.glb')
 
 function World() {
   return (
@@ -123,33 +177,15 @@ function World() {
       <ambientLight intensity={0.8} />
 
       <directionalLight
-        position={[30, 50, 20]}
+        position={[300, 500, 200]}
         intensity={2}
       />
 
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, -0.05, 0]}
-        receiveShadow
-      >
-        <planeGeometry args={[WORLD_SIZE, WORLD_SIZE]} />
-        <meshStandardMaterial color="#65745c" />
-      </mesh>
+      <Suspense fallback={null}>
+        <Terrain />
+      </Suspense>
 
-      <Grid
-        position={[0, 0.01, 0]}
-        args={[WORLD_SIZE, WORLD_SIZE]}
-        cellSize={1}
-        cellThickness={0.5}
-        cellColor="#a8b5a0"
-        sectionSize={10}
-        sectionThickness={1}
-        sectionColor="#d0d6c7"
-        fadeDistance={100}
-        infiniteGrid={false}
-      />
-
-      <axesHelper args={[5]} />
+      <axesHelper args={[10]} />
     </>
   )
 }
@@ -159,20 +195,31 @@ function App() {
 
   useEffect(() => {
     const handlePointerLockChange = () => {
-      setIsPlaying(document.pointerLockElement !== null)
+      setIsPlaying(
+        document.pointerLockElement !== null
+      )
     }
 
-    document.addEventListener('pointerlockchange', handlePointerLockChange)
+    document.addEventListener(
+      'pointerlockchange',
+      handlePointerLockChange
+    )
+
     return () => {
-      document.removeEventListener('pointerlockchange', handlePointerLockChange)
+      document.removeEventListener(
+        'pointerlockchange',
+        handlePointerLockChange
+      )
     }
   }, [])
 
-  const startGame = (event: React.MouseEvent<HTMLButtonElement>) => {
+  const startGame = (
+    event: React.MouseEvent<HTMLButtonElement>
+  ) => {
     event.currentTarget.blur()
+
     const canvas = document.querySelector('canvas')
     canvas?.requestPointerLock()
-    setIsPlaying(true)
   }
 
   return (
@@ -188,7 +235,7 @@ function App() {
           makeDefault
           fov={75}
           near={0.1}
-          far={500}
+          far={40000}
         />
 
         <PlayerControls />
@@ -201,13 +248,14 @@ function App() {
           <span>DEVELOPMENT BUILD</span>
         </div>
 
-        {isPlaying && <div className="crosshair">+</div>}
+        {isPlaying && (
+          <div className="crosshair">+</div>
+        )}
 
         {!isPlaying && (
           <div className="instructions">
-            <h1>WORLD PROTOTYPE</h1>
-
-            <p>First-person exploration</p>
+            <h1>RABAT – SALÉ</h1>
+            <p>Real terrain prototype</p>
 
             <button onClick={startGame}>
               ENTER WORLD
@@ -222,7 +270,7 @@ function App() {
         )}
 
         <div className="bottom-bar">
-          <span>WORLD: TEST ENVIRONMENT</span>
+          <span>WORLD: RABAT–SALÉ TERRAIN</span>
           <span>ENGINE: THREE.JS</span>
         </div>
       </div>
