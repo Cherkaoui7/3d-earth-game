@@ -1,0 +1,24 @@
+{
+  "world": {
+    "name": "Rabat-Sale-2026",
+    "coordinate_system": "EPSG:32629",
+    "units": "meters",
+    "chunk_size": 512
+  },
+  "geographic_bounds": {
+    "west": -6.99,
+    "south": 33.88,
+    "east": -6.69,
+    "north": 34.15
+  },
+  "sources": {
+    "osm": {
+      "name": "Geofabrik Morocco",
+      "url": "https://download.geofabrik.de/africa/morocco-latest.osm.pbf"
+    },
+    "elevation": {
+      "name": "Copernicus DEM",
+      "resolution": 30
+    }
+  }
+}
